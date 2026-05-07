@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description"
+    content="IoT Monitoring System - Pantau suhu, kelembaban, dan cahaya secara real-time dengan kontrol relay otomatis dan manual." />
+  <title>IoT Monitor | Smart Environment Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+  <!-- ===== ALERT MODAL ===== -->
+  <div class="alert-overlay" id="alertOverlay">
+    <div class="alert-modal" id="alertModal">
+      <div class="alert-icon-wrap" id="alertIconWrap">
+        <span id="alertIcon">⚠️</span>
+      </div>
+      <h3 class="alert-title" id="alertTitle">Peringatan!</h3>
+      <p class="alert-message" id="alertMessage">Terjadi perubahan kondisi lingkungan.</p>
+      <div class="alert-detail" id="alertDetail"></div>
+      <button class="alert-close-btn" id="alertCloseBtn" onclick="closeAlert()">
+        <span>✓</span> Mengerti
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== TOAST CONTAINER ===== -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- ===== MAIN APP ===== -->
+  <div class="app-wrapper">
+
+    <!-- HEADER -->
+    <header class="header">
+      <div class="header-brand">
+        <div class="brand-logo">
+          <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="20" cy="20" r="18" stroke="#ff6eb4" stroke-width="2" opacity="0.5" />
+            <circle cx="20" cy="20" r="10" fill="rgba(255,110,180,0.12)" stroke="#ff6eb4" stroke-width="1.5" />
+            <circle cx="20" cy="20" r="4" fill="#ff6eb4" />
+            <line x1="20" y1="2" x2="20" y2="10" stroke="#b39ddb" stroke-width="2" stroke-linecap="round" />
+            <line x1="20" y1="30" x2="20" y2="38" stroke="#b39ddb" stroke-width="2" stroke-linecap="round" />
+            <line x1="2" y1="20" x2="10" y2="20" stroke="#b39ddb" stroke-width="2" stroke-linecap="round" />
+            <line x1="30" y1="20" x2="38" y2="20" stroke="#b39ddb" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>IoT Monitor</h1>
+          <span>Smart Environment Control</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="conn-status" id="connStatus">
+          <span class="conn-dot" id="connDot"></span>
+          <span id="connLabel">Menghubungkan...</span>
+        </div>
+        <div class="header-time" id="headerTime">--:--:--</div>
+      </div>
+    </header>
+
+    <main class="main-content">
+
+      <!-- SENSOR SECTION -->
+      <section class="section">
+        <div class="section-title">
+          <span>Data Sensor Real-time</span>
+        </div>
+        <div class="sensor-grid">
+
+          <!-- Suhu -->
+          <div class="sensor-card" id="cardTemp">
+            <div class="sensor-card-top">
+              <div class="sensor-icon-box temp-box">🌡️</div>
+              <div class="sensor-live-dot" id="tempLiveDot"></div>
+            </div>
+            <div class="sensor-val-wrap">
+              <span class="sensor-val" id="tempVal">--</span>
+              <span class="sensor-unit">°C</span>
+            </div>
+            <div class="sensor-name">Suhu</div>
+            <div class="sensor-progress-bar">
+              <div class="sensor-progress-fill" id="tempFill" style="width:0%"></div>
+            </div>
+            <div class="sensor-range-label">
+              <span>0°C</span>
+              <span class="sensor-condition" id="tempCondition">--</span>
+              <span>50°C</span>
+            </div>
+          </div>
+
+          <!-- Kelembaban -->
+          <div class="sensor-card" id="cardHum">
+            <div class="sensor-card-top">
+              <div class="sensor-icon-box hum-box">💧</div>
+              <div class="sensor-live-dot" id="humLiveDot"></div>
+            </div>
+            <div class="sensor-val-wrap">
+              <span class="sensor-val" id="humVal">--</span>
+              <span class="sensor-unit">%</span>
+            </div>
+            <div class="sensor-name">Kelembaban</div>
+            <div class="sensor-progress-bar">
+              <div class="sensor-progress-fill hum-fill" id="humFill" style="width:0%"></div>
+            </div>
+            <div class="sensor-range-label">
+              <span>0%</span>
+              <span class="sensor-condition" id="humCondition">--</span>
+              <span>100%</span>
+            </div>
+          </div>
+
+          <!-- LDR / Cahaya -->
+          <div class="sensor-card" id="cardLdr">
+            <div class="sensor-card-top">
+              <div class="sensor-icon-box ldr-box" id="ldrIconBox">☀️</div>
+              <div class="sensor-live-dot" id="ldrLiveDot"></div>
+            </div>
+            <div class="sensor-val-wrap">
+              <span class="sensor-val ldr-val" id="ldrVal">--</span>
+            </div>
+            <div class="sensor-name">Intensitas Cahaya</div>
+            <div class="ldr-bars-wrap" id="ldrBarsWrap">
+              <div class="ldr-bar-item" id="ldrB1"></div>
+              <div class="ldr-bar-item" id="ldrB2"></div>
+              <div class="ldr-bar-item" id="ldrB3"></div>
+              <div class="ldr-bar-item" id="ldrB4"></div>
+              <div class="ldr-bar-item" id="ldrB5"></div>
+            </div>
+            <div class="sensor-range-label">
+              <span>Gelap</span>
+              <span class="sensor-condition" id="ldrCondition">--</span>
+              <span>Terang</span>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- CONTROL PANEL -->
+      <section class="section">
+        <div class="section-title">
+          <span>Panel Kontrol</span>
+        </div>
+
+        <!-- Mode Toggle -->
+        <div class="mode-panel">
+          <div class="mode-toggle-group">
+            <button class="mode-btn mode-active" id="btnManual" onclick="setMode('manual')">
+              <span>Manual</span>
+            </button>
+            <button class="mode-btn" id="btnAuto" onclick="setMode('auto')">
+              <span>Otomatis</span>
+            </button>
+          </div>
+          <div class="mode-info-box" id="modeInfoBox">
+            <span id="modeInfoText">Mode Manual: Gunakan tombol di bawah untuk mengontrol setiap relay</span>
+          </div>
+        </div>
+
+        <!-- Relay Grid -->
+        <div class="relay-grid">
+
+          <div class="relay-card" id="rCard1">
+            <div class="relay-top">
+              <div class="relay-badge">R1</div>
+              <div class="led-wrap">
+                <div class="led" id="led1">
+                  <div class="led-core"></div>
+                  <div class="led-ring"></div>
+                </div>
+              </div>
+            </div>
+            <div class="relay-label">Relay 1</div>
+            <div class="relay-cond-badge" id="rCond1">Suhu 20–25°C</div>
+            <div class="relay-state" id="rState1">OFF</div>
+            <button class="relay-btn" id="rBtn1" onclick="toggleRelay(0)">
+              <span id="rBtnIco1">⭕</span> Toggle
+            </button>
+          </div>
+
+          <div class="relay-card" id="rCard2">
+            <div class="relay-top">
+              <div class="relay-badge">R2</div>
+              <div class="led-wrap">
+                <div class="led" id="led2">
+                  <div class="led-core"></div>
+                  <div class="led-ring"></div>
+                </div>
+              </div>
+            </div>
+            <div class="relay-label">Relay 2</div>
+            <div class="relay-cond-badge" id="rCond2">Suhu 26–30°C</div>
+            <div class="relay-state" id="rState2">OFF</div>
+            <button class="relay-btn" id="rBtn2" onclick="toggleRelay(1)">
+              <span id="rBtnIco2">⭕</span> Toggle
+            </button>
+          </div>
+
+          <div class="relay-card" id="rCard3">
+            <div class="relay-top">
+              <div class="relay-badge">R3</div>
+              <div class="led-wrap">
+                <div class="led" id="led3">
+                  <div class="led-core"></div>
+                  <div class="led-ring"></div>
+                </div>
+              </div>
+            </div>
+            <div class="relay-label">Relay 3</div>
+            <div class="relay-cond-badge" id="rCond3">Suhu &gt; 30°C</div>
+            <div class="relay-state" id="rState3">OFF</div>
+            <button class="relay-btn" id="rBtn3" onclick="toggleRelay(2)">
+              <span id="rBtnIco3">⭕</span> Toggle
+            </button>
+          </div>
+
+          <div class="relay-card" id="rCard4">
+            <div class="relay-top">
+              <div class="relay-badge">R4</div>
+              <div class="led-wrap">
+                <div class="led" id="led4">
+                  <div class="led-core"></div>
+                  <div class="led-ring"></div>
+                </div>
+              </div>
+            </div>
+            <div class="relay-label">Relay 4</div>
+            <div class="relay-cond-badge" id="rCond4">LDR Gelap</div>
+            <div class="relay-state" id="rState4">OFF</div>
+            <button class="relay-btn" id="rBtn4" onclick="toggleRelay(3)">
+              <span id="rBtnIco4">⭕</span> Toggle
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="action-row">
+          <button class="action-btn reset-btn" id="resetBtn" onclick="resetAllRelays()">
+            Reset Semua Relay (BTN 5)
+          </button>
+        </div>
+      </section>
+
+      <!-- BOTTOM ROW: Charts + History -->
+      <div class="bottom-grid">
+
+        <!-- Charts Column -->
+        <div class="charts-col">
+          <!-- Chart Suhu -->
+          <section class="section chart-section">
+            <div class="section-title">
+              <span>Grafik Suhu</span>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="chartTemp"></canvas>
+            </div>
+            <div class="chart-legend">
+              <div class="legend-item">
+                <div class="legend-dot" style="background:#ff6eb4"></div><span>Suhu (°C)</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Chart Kelembaban -->
+          <section class="section chart-section">
+            <div class="section-title">
+              <span>Grafik Kelembaban</span>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="chartHum"></canvas>
+            </div>
+            <div class="chart-legend">
+              <div class="legend-item">
+                <div class="legend-dot" style="background:#b39ddb"></div><span>Kelembaban (%)</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- History -->
+        <section class="section history-section">
+          <div class="history-head">
+            <div class="section-title" style="margin-bottom:0">
+              <span>Riwayat Data</span>
+            </div>
+            <button class="clear-btn" onclick="clearHistory()">🗑️ Hapus</button>
+          </div>
+          <div class="history-table-wrap">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Suhu</th>
+                  <th>Lembab</th>
+                  <th>Cahaya</th>
+                  <th>Relay</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody">
+                <tr>
+                  <td colspan="5" class="empty-row">Menunggu data sensor...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="history-footer">Total: <span id="historyCount">0</span> entri</div>
+        </section>
+
+      </div>
+
+    </main>
+
+    <footer class="footer">
+      <span>IoT Monitoring System &copy; 2025 &mdash; ESP32 + DHT11 + LDR + MQTT</span>
+    </footer>
+
+  </div>
+
+  <script src="script.js"></script>
+</body>
+
+</html>
